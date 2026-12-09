@@ -44,8 +44,11 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           push: true
+          platforms: linux/amd64,linux/arm64
           build-args: |
             PB_VERSION=${{ steps.pb.outputs.version }}
           tags: |
             ghcr.io/jqshuv/pocketbase:latest
             ghcr.io/jqshuv/pocketbase:${{ steps.pb.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

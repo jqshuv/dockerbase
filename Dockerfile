@@ -1,6 +1,7 @@
 FROM alpine:latest
 
 ARG PB_VERSION=0.43.1
+ARG TARGETARCH
 
 WORKDIR /app
 
