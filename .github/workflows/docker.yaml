@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    paths: 
+      - 'docker-compose.yaml'
+      - 'Dockerfile'
+      - '.github/workflows/docker.yaml'
 
 env:
   REGISTRY: ghcr.io

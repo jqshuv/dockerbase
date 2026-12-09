@@ -13,43 +13,42 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
+# dockerbase
 
-# PocketBase Docker Setup
-
-Ein leichtgewichtiges, produktionsreifes Docker-Image für [PocketBase](https://pocketbase.io) auf Basis von Alpine Linux – inklusive automatischer Multi-Architecture-Builds (`linux/amd64` & `linux/arm64`), integrierten Migrations/Hooks und Verschlüsselungs-Support.
+A lightweight, production-ready Docker setup for [PocketBase](https://pocketbase.io) built on Alpine Linux—featuring automated multi-architecture builds (`linux/amd64` & `linux/arm64`), built-in support for custom migrations/hooks, and runtime encryption.
 
 ---
 
 ## Features
 
-- **Minimalistisch & Sicher:** Basiert auf Alpine Linux und läuft als unprivilegierter Benutzer (`pocketbase`, UID `1000`).
-- **Multi-Architecture:** Unterstützt nativ `linux/amd64` (x86_64 Server) und `linux/arm64` (Apple Silicon, Raspberry Pi, ARM-Server).
-- **Automatisierte Builds:** Baut und veröffentlicht neue Images automatisch über GitHub Actions in der GitHub Container Registry (`ghcr.io`).
-- **Erweiterbar:** Bindet eigene Datenbank-Migrationen (`./migrations`) und JavaScript-Hooks (`./hooks`) direkt mit ein.
-- **Healthcheck integriert:** Überwacht automatisch den `/api/health`-Endpunkt auf Port `8080`.
+- **Minimal & Secure:** Based on Alpine Linux (`3.21`) and runs as an unprivileged user (`pocketbase`, UID `1000`).
+- **Multi-Architecture:** Natively supports `linux/amd64` (x86_64 servers) and `linux/arm64` (Apple Silicon, Raspberry Pi, ARM servers).
+- **Automated Releases:** Automatically fetches the latest PocketBase release and pushes multi-arch images to GitHub Container Registry (`ghcr.io`) via GitHub Actions.
+- **Extensible:** Bundles your custom database migrations (`./migrations`) and JavaScript hooks (`./hooks`) directly into the image.
+- **Built-in Healthcheck:** Monitors the `/api/health` endpoint on port `8080`.
 
 ---
 
-## Schnellstart mit Docker Compose
+## Quick Start with Docker Compose
 
-### 1. Projektverzeichnis & `.env` vorbereiten
+### 1. Prepare Directory & `.env`
 
-Erstelle einen neuen Ordner für deine Instanz und generiere einen **32 Zeichen langen Encryption Key** für deine App-Einstellungen (z. B. SMTP-Passwörter, S3-Zugangsdaten):
+Create a directory for your instance and generate a **32-character encryption key** used to encrypt sensitive app settings (such as SMTP passwords and S3 credentials):
 
 ```bash
-mkdir pocketbase && cd pocketbase
+mkdir dockerbase && cd dockerbase
 echo "PB_ENCRYPTION_KEY=$(openssl rand -hex 16)" > .env
 ```
 
-> ⚠️ **Wichtig:** Bewahre den `PB_ENCRYPTION_KEY` sicher auf (z. B. in einem Passwort-Manager) und committe die `.env`-Datei niemals in dein Git-Repository. Ohne diesen Key können verschlüsselte Einstellungen nach einem Umzug oder Backup-Restore nicht mehr entschlüsselt werden.
+> ⚠️ **Important:** Store your `PB_ENCRYPTION_KEY` securely (e.g., in a password manager) and never commit your `.env` file to version control. Without this key, encrypted settings cannot be decrypted after restoring a backup or migrating servers.
 
-### 2. `docker-compose.yml` anlegen
+### 2. Create `docker-compose.yml`
 
 ```yaml
 services:
   pocketbase:
-    image: ghcr.io/jqshuv/pocketbase:latest
-    container_name: pocketbase
+    image: ghcr.io/jqshuv/dockerbase:latest
+    container_name: dockerbase
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -67,68 +66,77 @@ volumes:
   pb_data:
 ```
 
-### 3. Container starten
+### 3. Start the Container
 
 ```bash
 docker compose up -d
 ```
 
-Danach ist PocketBase erreichbar unter:
+Your PocketBase instance is now running at:
 - **API:** `http://localhost:8080/api/`
 - **Admin Dashboard:** `http://localhost:8080/_/`
 
 ---
 
-## Ordnerstruktur (Repository)
+## Repository Structure
 
 ```text
 .
 ├── .github/
 │   └── workflows/
-│       └── ci.yml          # Automatischer Multi-Arch Build & Push zu GHCR
-├── hooks/                  # Eigene JS-Hooks (werden nach /app/pb_hooks kopiert)
-├── migrations/             # Datenbank-Migrationen (werden nach /app/pb_migrations kopiert)
-├── Dockerfile              # Image-Definition (Alpine + PocketBase)
+│       └── ci.yml          # Automated multi-arch build & push to GHCR
+├── hooks/                  # Custom JS hooks (copied to /app/pb_hooks)
+├── migrations/             # Database migrations (copied to /app/pb_migrations)
+├── Dockerfile              # Multi-arch Alpine + PocketBase image definition
 └── README.md
 ```
 
 ---
 
-## Konfiguration & Umgebungsvariablen
+## Configuration & Environment Variables
 
-| Variable | Pflicht | Beschreibung |
+| Variable | Required | Description |
 | :--- | :---: | :--- |
-| `PB_ENCRYPTION_KEY` | Ja | Genau **32 Zeichen** langer Schlüssel zur Verschlüsselung sensibler Einstellungen in der Datenbank. |
+| `PB_ENCRYPTION_KEY` | Yes | A **32-character** secret key used by PocketBase to encrypt sensitive settings in the database. |
 
 ---
 
-## Eigenes Image lokal bauen
+## Building Locally
 
-Falls du das Image selbst bauen möchtest (optional mit spezifischer PocketBase-Version):
+You can build the image locally—either automatically fetching the latest PocketBase release or pinning a specific version:
 
 ```bash
-# Aktuellste Version automatisch laden
-docker build -t pocketbase:local .
+# Automatically fetch the latest PocketBase version
+docker build -t dockerbase:local .
 
-# Oder eine bestimmte Version festlegen
-docker build --build-arg PB_VERSION=0.43.1 -t pocketbase:local .
+# Pin a specific PocketBase version
+docker build --build-arg PB_VERSION=0.43.1 -t dockerbase:local .
+```
+
+### Multi-Architecture Build (Local)
+
+```bash
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t ghcr.io/jqshuv/dockerbase:latest \
+  --push .
 ```
 
 ---
 
-## Produktion & Reverse Proxy
+## Production & Reverse Proxy
 
-Für den Produktiveinsatz empfiehlt es sich, PocketBase hinter einem Reverse Proxy (z. B. **Caddy**, **Nginx** oder **Traefik**) mit HTTPS zu betreiben und den Port in der `docker-compose.yml` nur lokal an den Host zu binden:
+In production, run **dockerbase** behind a reverse proxy (such as **Caddy**, **Nginx**, or **Traefik**) for automatic HTTPS and bind the container port strictly to `127.0.0.1`:
 
 ```yaml
 ports:
   - "127.0.0.1:8080:8080"
 ```
 
-### Beispiel für Caddy (`Caddyfile`)
+### Caddy Example (`Caddyfile`)
 
 ```caddyfile
-pb.deinedomain.de {
+https://yourdomain.com {
     reverse_proxy 127.0.0.1:8080
 }
 ```
