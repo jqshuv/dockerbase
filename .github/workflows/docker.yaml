@@ -38,4 +38,4 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           push: true
-          tags: jqshuv/pocketbase:latest
+          tags: ghcr.io/jqshuv/pocketbase:latest
